@@ -29,10 +29,10 @@ async function newApp(
   return new Hono().use(wideEventMiddleware(log)).post("/v1/activate", (c) => handler.activate(c));
 }
 
-function activate(app: Pick<Hono, "request">, body: string) {
+function activate(app: Pick<Hono, "request">, body: string, contentType = "application/json") {
   return app.request("/v1/activate", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": contentType },
     body,
   });
 }
@@ -49,6 +49,22 @@ describe("POST /v1/activate", () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ token: expect.any(String) });
+  });
+
+  it.each(["text/plain", "application/x-www-form-urlencoded", "multipart/form-data", ""])(
+    "rejects content type %j with 415 UnsupportedMediaType",
+    async (contentType) => {
+      const res = await activate(await newApp(), validBody, contentType);
+
+      expect(res.status).toBe(415);
+      expect(await res.json()).toEqual({ error: "UnsupportedMediaType" });
+    },
+  );
+
+  it("accepts application/json with parameters", async () => {
+    const res = await activate(await newApp(), validBody, "application/json; charset=utf-8");
+
+    expect(res.status).toBe(200);
   });
 
   it.each([

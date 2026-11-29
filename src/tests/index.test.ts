@@ -87,6 +87,54 @@ describe("worker entry point", () => {
     });
   });
 
+  describe("CORS", () => {
+    const allowed = "chrome-extension://allowed";
+
+    function preflight(origin: string) {
+      return app.request(
+        "/v1/activate",
+        {
+          method: "OPTIONS",
+          headers: {
+            Origin: origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+          },
+        },
+        { ...env, CORS_ORIGINS: `https://other.example,${allowed}` },
+      );
+    }
+
+    it("allows a preflight from a listed origin", async () => {
+      const res = await preflight(allowed);
+
+      expect(res.status).toBe(204);
+      expect(res.headers.get("access-control-allow-origin")).toBe(allowed);
+      expect(res.headers.get("access-control-allow-methods")).toBe("GET,POST");
+      expect(res.headers.get("access-control-max-age")).toBe("86400");
+    });
+
+    it("refuses a preflight from an unlisted origin", async () => {
+      const res = await preflight("https://evil.example");
+
+      expect(res.headers.get("access-control-allow-origin")).toBeNull();
+    });
+
+    it("adds the CORS header to a rate limited response", async () => {
+      const ip = crypto.randomUUID();
+      await exhaustActivateLimit(ip);
+
+      const res = await app.request(
+        "/v1/activate",
+        { method: "POST", headers: { Origin: allowed, "cf-connecting-ip": ip } },
+        { ...env, CORS_ORIGINS: allowed },
+      );
+
+      expect(res.status).toBe(429);
+      expect(res.headers.get("access-control-allow-origin")).toBe(allowed);
+    });
+  });
+
   describe("env var parsing", () => {
     function jwksWith(overrides: Record<string, string>) {
       return app.request("/v1/jwks", {}, { ...env, ...overrides });

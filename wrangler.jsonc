@@ -11,6 +11,8 @@
     "TOKEN_ISSUER": "42trees",
     "TOKEN_TTL_SECONDS": "2592000", // 30 Days
     "SEAT_LIMIT": "3",
+    // Comma-separated origins allowed to call the API from a browser
+    "CORS_ORIGINS": "chrome-extension://REPLACE_WITH_EXTENSION_ID", // TODO
   },
 
   "secrets": {

@@ -1,4 +1,5 @@
 import { Hono, Context } from "hono";
+import { cors } from "hono/cors";
 import z from "zod";
 import { LicenseHandler, newLicenseHandler } from "./infra/license-handler";
 import { newGumroadLicenseVerifier } from "./infra/gumroad-license-verifier";
@@ -18,6 +19,13 @@ type AppEnv = { Bindings: CloudflareBindings } & WideEventEnv;
 const app = new Hono<AppEnv>();
 
 app.use(wideEventMiddleware(consoleLogger));
+app.use((c, next) =>
+  cors({
+    origin: c.env.CORS_ORIGINS.split(","),
+    allowMethods: ["GET", "POST"],
+    maxAge: 86400, // 24 hrs
+  })(c, next),
+);
 
 const configSchema = z.object({
   JWT_PRIVATE_KEY: z.string().min(1),

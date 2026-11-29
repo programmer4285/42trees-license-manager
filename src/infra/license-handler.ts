@@ -10,12 +10,17 @@ const activateRequestSchema = z.object({
   deviceId: z.uuid(),
 });
 
-type ActivateHandlerError = ActivateError | { kind: "InvalidRequest" };
+type ActivateHandlerError =
+  | ActivateError
+  | { kind: "InvalidRequest" }
+  | { kind: "UnsupportedMediaType" };
 
 function errorResponse(c: Context, error: ActivateHandlerError): Response {
   switch (error.kind) {
     case "InvalidRequest":
       return c.json({ error: error.kind }, 400);
+    case "UnsupportedMediaType":
+      return c.json({ error: error.kind }, 415);
     case "LicenseNotFound":
       return c.json({ error: error.kind }, 404);
     case "LicenseRefunded":
@@ -31,6 +36,14 @@ export function newLicenseHandler(licenseService: LicenseService, tokenService: 
   return {
     async activate<E extends WideEventEnv>(c: Context<E>) {
       const event = c.var.event;
+
+      // Browsers let any website send text/plain, form, and multipart POSTs
+      // without asking first. Accepting only application/json makes the browser
+      // check our CORS allowlist via a preflight before it sends the request.
+      if (!c.req.header("content-type")?.startsWith("application/json")) {
+        event.outcome = "UnsupportedMediaType";
+        return errorResponse(c, { kind: "UnsupportedMediaType" });
+      }
 
       // the body may not be valid json
       const body: unknown = await c.req.json().catch(() => undefined);

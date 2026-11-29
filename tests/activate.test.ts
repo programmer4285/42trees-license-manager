@@ -72,6 +72,17 @@ describe("POST /v1/activate", () => {
     expect(again.status).toBe(200);
   });
 
+  test("rejects a body that is not sent as JSON", async () => {
+    const res = await harness.fetch("/v1/activate", {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: JSON.stringify({ licenseKey: "k", productId: "p", deviceId: crypto.randomUUID() }),
+    });
+
+    expect(res.status).toBe(415);
+    expect(await res.json()).toEqual({ error: "UnsupportedMediaType" });
+  });
+
   test("rejects an invalid request body", async () => {
     const res = await activate({ deviceId: "not-a-uuid" });
 
